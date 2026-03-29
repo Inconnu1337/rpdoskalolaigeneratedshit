@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🔎 Детективная доска</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a1712;font-family:'Segoe UI',sans-serif}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-thumb{background:#5a4a30;border-radius:3px}
+#app{display:flex;flex-direction:column;height:100vh;width:100%}
+
+#toolbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#231e15;border-bottom:2px solid #3a3020;flex-shrink:0;flex-wrap:wrap;position:relative;z-index:9999}
+#toolbar .logo{color:#8a7a5a;font-size:18px;font-weight:bold;margin-right:8px;font-family:'Courier New',monospace}
+.tb{padding:8px 14px;border:1px solid #5a4a30;background:#2e2518;color:#c9b88a;border-radius:4px;cursor:pointer;font-size:13px;transition:all .15s;white-space:nowrap}
+.tb:hover{background:#3d3222;border-color:#8a7a5a}
+.tb.active{background:#5a2020;border-color:#cc4444;color:#ff9999}
+.tb.export{background:#3a5530;border-color:#5a8850;color:#aaddaa}
+.sep{width:1px;height:28px;background:#3a3020}
+
+#add-menu{position:absolute;top:100%;left:0;background:#2e2518;border:1px solid #5a4a30;border-radius:6px;overflow:hidden;z-index:10000;min-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.5);display:none}
+#add-menu.show{display:block}
+#add-menu .item{padding:10px 16px;cursor:pointer;color:#c9b88a;font-size:14px;transition:background .1s;border-bottom:1px solid #3a3020}
+#add-menu .item:last-child{border-bottom:none}
+#add-menu .item:hover{background:#3d3222}
+
+#string-hint{padding:6px 16px;background:#3a1515;color:#ff9999;font-size:12px;text-align:center;border-bottom:1px solid #5a2020;display:none}
+#string-hint.show{display:block}
+
+.colors{display:flex;gap:6px;align-items:center}
+.cdot{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border-color .15s,transform .1s}
+.cdot:hover{transform:scale(1.15)}
+.cdot.sel{border-color:#fff}
+
+#board{flex:1;position:relative;overflow:auto;background:radial-gradient(ellipse at 20% 50%,#a08050 0%,transparent 70%),radial-gradient(ellipse at 80% 30%,#9a7a4a 0%,transparent 60%),radial-gradient(ellipse at 50% 80%,#8a6a3a 0%,transparent 70%),#7a6030;box-shadow:inset 0 0 80px rgba(0,0,0,.4),inset 0 0 20px rgba(0,0,0,.2);min-height:600px}
+#board .frame{position:absolute;inset:0;border:12px solid #5a4420;pointer-events:none;z-index:9998}
+#board .empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#5a4a30;font-size:20px;font-family:'Caveat',cursive;text-align:center;pointer-events:none;opacity:.7}
+
+.card{position:absolute;cursor:grab;user-select:none;transition:box-shadow .15s}
+.card.editing{z-index:1000!important}
+.card .pin{position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 1px 2px rgba(255,255,255,.3);z-index:10;pointer-events:none}
+.card .del{position:absolute;top:-10px;right:-10px;width:22px;height:22px;border-radius:50%;background:#c0392b;color:#fff;border:none;cursor:pointer;font-size:13px;line-height:22px;text-align:center;box-shadow:0 2px 4px rgba(0,0,0,.3);z-index:11;display:none;padding:0}
+.card.editing .del{display:block}
+.card .body{outline:none;min-height:30px;white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.card .sub-label{font-size:10px;margin-bottom:6px}
+
+.card .img-wrap{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;background:#222}
+.card .img-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+.card .img-placeholder{color:#777;font-size:12px;text-align:center;padding:30px 10px;cursor:pointer;transition:color .15s}
+.card .img-placeholder:hover{color:#bbb}
+
+.resize-handle{position:absolute;bottom:0;right:0;width:20px;height:20px;cursor:nwse-resize;z-index:12;display:none;background:linear-gradient(135deg,transparent 30%,rgba(200,180,140,.5) 30%,rgba(200,180,140,.5) 43%,transparent 43%,transparent 53%,rgba(200,180,140,.5) 53%,rgba(200,180,140,.5) 66%,transparent 66%,transparent 76%,rgba(200,180,140,.5) 76%)}
+.card.editing .resize-handle{display:block}
+
+.img-change-btn{position:absolute;bottom:4px;left:4px;padding:3px 8px;background:rgba(0,0,0,.65);color:#ddd;border:none;border-radius:3px;font-size:10px;cursor:pointer;z-index:12;display:none;transition:background .15s}
+.card.editing .img-change-btn{display:block}
+.img-change-btn:hover{background:rgba(0,0,0,.85)}
+
+#strings-svg{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.str-del{position:absolute;width:20px;height:20px;border-radius:50%;background:rgba(40,30,20,.7);color:#ff9999;border:1px solid #5a2020;cursor:pointer;font-size:12px;line-height:18px;text-align:center;z-index:5;display:none;padding:0}
+#file-input{display:none}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="toolbar">
+    <span class="logo">🔎 ДОСКА</span>
+    <div style="position:relative">
+      <button class="tb" id="btn-add">+ Добавить</button>
+      <div id="add-menu">
+        <div class="item" data-type="note">📝 Заметка</div>
+        <div class="item" data-type="image">📷 Фотография</div>
+        <div class="item" data-type="photo">🖼 Фото-карточка</div>
+        <div class="item" data-type="evidence">🔍 Улика</div>
+        <div class="item" data-type="suspect">🕵️ Подозреваемый</div>
+        <div class="item" data-type="clipping">📰 Вырезка</div>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <button class="tb" id="btn-string">Нитки</button>
+    <div class="colors" id="color-picker" style="display:none"></div>
+    <span id="string-status" style="color:#ff9999;font-size:12px;font-style:italic;display:none"></span>
+    <div style="flex:1"></div>
+    <button class="tb" id="btn-rm-strings" style="display:none">Убрать нитки</button>
+    <button class="tb" id="btn-clear">🗑 Очистить</button>
+    <button class="tb export" id="btn-export">📋 Копировать PNG</button>
+  </div>
+  <div id="string-hint">Кликайте на карточки чтобы соединить их ниткой. Первый клик — начало, второй — конец.</div>
+  <div id="board">
+    <div class="frame"></div>
+    <svg id="strings-svg"><defs><filter id="ss"><feDropShadow dx="1" dy="1" stdDeviation="1" floodOpacity="0.3"/></filter></defs></svg>
+    <div class="empty" id="empty-msg">Нажмите «+ Добавить» чтобы начать расследование...</div>
+  </div>
+</div>
+<input type="file" id="file-input" accept="image/*">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(function(){
+
+const TYPES = {
+  note: {
+    bg:'#f5e6a3',border:'none',shadow:'4px 4px 8px rgba(0,0,0,.35)',
+    font:"'Caveat',cursive",fs:18,color:'#2a2218',mw:140,mh:80,pad:'18px 16px 14px',
+    defText:'Текст заметки...',header:null
+  },
+  image: {
+    bg:'#1a1a1a',border:'8px solid #e8e2d8',shadow:'3px 5px 14px rgba(0,0,0,.5)',
+    font:"'Courier New',monospace",fs:11,color:'#ccc',mw:180,mh:160,pad:'0',
+    defText:'',header:null,isImage:true
+  },
+  photo: {
+    bg:'#f0ece4',border:'6px solid #e8e2d8',shadow:'3px 5px 12px rgba(0,0,0,.4)',
+    font:"'Courier New',monospace",fs:13,color:'#1a1a1a',mw:130,mh:110,pad:'12px',
+    defText:'Описание фото...',header:null,
+    footer:'<div style="margin-top:6px;font-size:10px;color:#888;text-align:center;border-top:1px solid #ddd;padding-top:4px">фото</div>'
+  },
+  evidence: {
+    bg:'#fff8ee',border:'1px solid #c9b99a',shadow:'2px 3px 8px rgba(0,0,0,.3)',
+    font:"'Courier New',monospace",fs:14,color:'#3a2e1e',mw:160,mh:60,pad:'14px 12px',
+    defText:'Описание улики',header:'evidence'
+  },
+  suspect: {
+    bg:'#fafafa',border:'2px solid #888',shadow:'3px 4px 10px rgba(0,0,0,.4)',
+    font:"'Georgia',serif",fs:15,color:'#111',mw:130,mh:100,pad:'14px',
+    defText:'Имя Фамилия',header:'suspect'
+  },
+  clipping: {
+    bg:'#f2efe8',border:'none',shadow:'2px 3px 7px rgba(0,0,0,.25)',
+    font:"'Times New Roman',serif",fs:14,color:'#222',mw:170,mh:70,pad:'12px 14px',
+    defText:'Заголовок статьи...',header:'clipping'
+  }
+};
+
+const SCOLORS=['#cc2222','#2255aa','#228833','#ddaa00','#8833aa','#ffffff'];
+const PINS=['#cc2222','#dd3333','#bb1111','#ee4444','#cc2222'];
+
+let cards=[],strings=[],nextId=1,zCount=1;
+let selected=null,stringMode=false,stringFrom=null,stringColor='#cc2222';
+let dragging=null,pendingImageCardId=null;
+
+const board=document.getElementById('board');
+const svgEl=document.getElementById('strings-svg');
+const emptyMsg=document.getElementById('empty-msg');
+const addMenu=document.getElementById('add-menu');
+const colorPicker=document.getElementById('color-picker');
+const stringStatus=document.getElementById('string-status');
+const stringHint=document.getElementById('string-hint');
+const btnRmStrings=document.getElementById('btn-rm-strings');
+const fileInput=document.getElementById('file-input');
+
+SCOLORS.forEach(c=>{
+  const d=document.createElement('div');
+  d.className='cdot'+(c===stringColor?' sel':'');
+  d.style.background=c;d.dataset.color=c;
+  d.onclick=()=>{stringColor=c;colorPicker.querySelectorAll('.cdot').forEach(x=>x.classList.toggle('sel',x.dataset.color===c))};
+  colorPicker.appendChild(d);
+});
+
+function rr(range){return(Math.random()-.5)*range}
+
+/* ===== FILE INPUT ===== */
+fileInput.addEventListener('change',e=>{
+  const file=e.target.files[0];
+  if(!file||!pendingImageCardId)return;
+  const card=cards.find(c=>c.id===pendingImageCardId);
+  if(!card)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    card.imgSrc=ev.target.result;
+    const tmp=new Image();
+    tmp.onload=()=>{
+      card.imgNatW=tmp.naturalWidth;
+      card.imgNatH=tmp.naturalHeight;
+      const maxW=250;
+      const scale=Math.min(maxW/tmp.naturalWidth,1);
+      card.imgW=Math.round(tmp.naturalWidth*scale);
+      card.imgH=Math.round(tmp.naturalHeight*scale);
+      rebuildCardEl(card);
+      renderStrings();
+    };
+    tmp.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  fileInput.value='';
+  pendingImageCardId=null;
+});
+
+/* ===== CARD CREATION ===== */
+function createCardEl(card){
+  const t=TYPES[card.type];
+  const el=document.createElement('div');
+  el.className='card';
+  el.dataset.id=card.id;
+  const isImg=t.isImage;
+  const bw=isImg?16:0; // border width total (8+8)
+  const cw=isImg?(card.imgW||164):t.mw;
+
+  el.style.cssText=`left:${card.x}px;top:${card.y}px;`
+    +(isImg?`width:${cw+bw}px;`:`min-width:${t.mw}px;max-width:280px;`)
+    +`min-height:${isImg?'auto':t.mh+'px'};background:${t.bg};border:${t.border};box-shadow:${t.shadow};font-family:${t.font};font-size:${t.fs}px;color:${t.color};padding:${t.pad};transform:rotate(${card.rot}deg);z-index:${card.z}`;
+
+  const pinC=PINS[card.id%PINS.length];
+  el.innerHTML=`<div class="pin" style="background:radial-gradient(circle at 35% 35%,${pinC}ee,${pinC}88)"></div>`;
+
+  if(isImg){
+    buildImageContent(el,card);
+  } else {
+    if(t.header==='suspect'){
+      el.innerHTML+=`<div style="text-align:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #ccc;font-weight:bold;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#555">ПОДОЗРЕВАЕМЫЙ</div>`;
+    }else if(t.header==='clipping'){
+      el.innerHTML+=`<div class="sub-label" style="color:#999;font-style:italic">✂ газетная вырезка</div>`;
+    }else if(t.header==='evidence'){
+      el.innerHTML+=`<div class="sub-label" style="color:#8a7a5a;font-weight:bold;letter-spacing:1px">▸ УЛИКА #${String(card.id).padStart(3,'0')}</div>`;
+    }
+    const body=document.createElement('div');
+    body.className='body';body.contentEditable=true;
+    body.innerText=card.text;
+    body.onblur=()=>{card.text=body.innerText};
+    el.appendChild(body);
+    if(t.footer)el.insertAdjacentHTML('beforeend',t.footer);
+  }
+
+  const del=document.createElement('button');
+  del.className='del';del.textContent='×';
+  del.onclick=e=>{e.stopPropagation();deleteCard(card.id)};
+  el.appendChild(del);
+
+  if(isImg){
+    const rh=document.createElement('div');
+    rh.className='resize-handle';
+    rh.onmousedown=e=>{e.stopPropagation();e.preventDefault();startResize(card,e)};
+    el.appendChild(rh);
+  }
+
+  el.onmousedown=e=>{
+    if(stringMode)return;
+    if(e.target.classList.contains('resize-handle'))return;
+    e.stopPropagation();
+    selectCard(card.id);
+    const rect=board.getBoundingClientRect();
+    const offX=e.clientX-rect.left-card.x+board.scrollLeft;
+    const offY=e.clientY-rect.top-card.y+board.scrollTop;
+    card.z=++zCount;el.style.zIndex=card.z;
+    dragging={card,offX,offY};
+  };
+
+  el.onclick=e=>{
+    if(!stringMode)return;
+    e.stopPropagation();
+    handleStringClick(card.id);
+  };
+
+  card.el=el;
+  board.appendChild(el);
+}
+
+function buildImageContent(el,card){
+  const wrap=document.createElement('div');
+  wrap.className='img-wrap';
+  wrap.style.width=(card.imgW||164)+'px';
+  wrap.style.height=(card.imgH||140)+'px';
+
+  if(card.imgSrc){
+    const img=document.createElement('img');
+    img.src=card.imgSrc;img.draggable=false;
+    wrap.appendChild(img);
+    const chg=document.createElement('button');
+    chg.className='img-change-btn';chg.textContent='📷 Заменить';
+    chg.onclick=e=>{e.stopPropagation();pendingImageCardId=card.id;fileInput.click()};
+    wrap.appendChild(chg);
+  } else {
+    const ph=document.createElement('div');
+    ph.className='img-placeholder';
+    ph.innerHTML='📷<br>Нажмите чтобы<br>загрузить фото';
+    ph.onclick=e=>{e.stopPropagation();pendingImageCardId=card.id;fileInput.click()};
+    wrap.appendChild(ph);
+  }
+  el.appendChild(wrap);
+
+  const cap=document.createElement('div');
+  cap.style.cssText='padding:6px 10px 8px;font-size:11px;color:#aaa;text-align:center;min-height:20px';
+  cap.contentEditable=true;
+  cap.innerText=card.text||'';
+  cap.onblur=()=>{card.text=cap.innerText};
+  cap.onmousedown=e=>{if(!stringMode&&selected===card.id)e.stopPropagation()};
+  el.appendChild(cap);
+}
+
+function rebuildCardEl(card){
+  const was=selected===card.id;
+  if(card.el)card.el.remove();
+  createCardEl(card);
+  if(was)selectCard(card.id);
+}
+
+/* ===== RESIZE ===== */
+function startResize(card,e){
+  const startX=e.clientX,startY=e.clientY;
+  const startW=card.imgW||164,startH=card.imgH||140;
+  const aspect=startW/startH;
+  const onMove=ev=>{
+    const dx=ev.clientX-startX;
+    const dy=ev.clientY-startY;
+    const delta=Math.abs(dx)>Math.abs(dy)?dx:dy*aspect;
+    let nw=Math.max(50,Math.round(startW+delta));
+    let nh=Math.round(nw/aspect);
+    if(nh<40){nh=40;nw=Math.round(nh*aspect)}
+    card.imgW=nw;card.imgH=nh;
+    const el=card.el;
+    if(el){
+      el.style.width=(nw+16)+'px';
+      const wrap=el.querySelector('.img-wrap');
+      if(wrap){wrap.style.width=nw+'px';wrap.style.height=nh+'px'}
+    }
+    renderStrings();
+  };
+  const onUp=()=>{window.removeEventListener('mousemove',onMove);window.removeEventListener('mouseup',onUp)};
+  window.addEventListener('mousemove',onMove);
+  window.addEventListener('mouseup',onUp);
+}
+
+/* ===== SELECT ===== */
+function selectCard(id){
+  if(selected!==null){
+    const p=cards.find(c=>c.id===selected);
+    if(p&&p.el){p.el.classList.remove('editing');p.el.style.boxShadow=TYPES[p.type].shadow}
+  }
+  selected=id;
+  const c=cards.find(c=>c.id===id);
+  if(c&&c.el){c.el.classList.add('editing');c.el.style.boxShadow=`0 0 0 2px #e85d26,${TYPES[c.type].shadow}`}
+}
+function deselectAll(){
+  if(selected!==null){const c=cards.find(c=>c.id===selected);if(c&&c.el){c.el.classList.remove('editing');c.el.style.boxShadow=TYPES[c.type].shadow}}
+  selected=null;
+}
+
+/* ===== ADD / DELETE ===== */
+function addCard(type){
+  const t=TYPES[type];
+  const card={id:nextId++,type,text:t.defText,
+    x:120+Math.random()*400,y:80+Math.random()*300,
+    rot:rr(type==='evidence'?6:type==='clipping'?8:type==='image'?8:12),
+    z:++zCount,el:null,imgSrc:null,imgW:null,imgH:null,imgNatW:null,imgNatH:null};
+  cards.push(card);createCardEl(card);selectCard(card.id);updateEmpty();
+  addMenu.classList.remove('show');
+  if(type==='image'){pendingImageCardId=card.id;fileInput.click()}
+}
+function deleteCard(id){
+  const idx=cards.findIndex(c=>c.id===id);if(idx===-1)return;
+  cards[idx].el.remove();cards.splice(idx,1);
+  strings=strings.filter(s=>s.from!==id&&s.to!==id);
+  if(selected===id)selected=null;
+  renderStrings();updateEmpty();updateRmBtn();
+}
+function updateEmpty(){emptyMsg.style.display=cards.length?'none':'block'}
+function updateRmBtn(){btnRmStrings.style.display=strings.length?'':'none'}
+
+/* ===== DRAG ===== */
+document.addEventListener('mousemove',e=>{
+  if(!dragging)return;
+  const rect=board.getBoundingClientRect();
+  const nx=e.clientX-rect.left-dragging.offX+board.scrollLeft;
+  const ny=e.clientY-rect.top-dragging.offY+board.scrollTop;
+  dragging.card.x=nx;dragging.card.y=ny;
+  dragging.card.el.style.left=nx+'px';dragging.card.el.style.top=ny+'px';
+  renderStrings();
+});
+document.addEventListener('mouseup',()=>{dragging=null});
+
+/* ===== STRINGS ===== */
+function handleStringClick(id){
+  if(stringFrom===null){
+    stringFrom=id;stringStatus.style.display='';
+    stringStatus.textContent=`Карточка #${id} — кликните на вторую`;
+  }else if(stringFrom!==id){
+    const exists=strings.some(s=>(s.from===stringFrom&&s.to===id)||(s.from===id&&s.to===stringFrom));
+    if(!exists){strings.push({from:stringFrom,to:id,color:stringColor});renderStrings();updateRmBtn()}
+    stringFrom=null;stringStatus.style.display='none';
+  }
+}
+function renderStrings(){
+  while(svgEl.childElementCount>1)svgEl.removeChild(svgEl.lastChild);
+  board.querySelectorAll('.str-del').forEach(x=>x.remove());
+  strings.forEach((s,i)=>{
+    const a=getCenter(s.from),b=getCenter(s.to);if(!a||!b)return;
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2-15;
+    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d',`M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}`);
+    path.setAttribute('fill','none');path.setAttribute('stroke',s.color);
+    path.setAttribute('stroke-width','2');path.setAttribute('stroke-linecap','round');
+    path.setAttribute('filter','url(#ss)');path.setAttribute('opacity','0.85');
+    svgEl.appendChild(path);
+    const btn=document.createElement('button');btn.className='str-del';btn.textContent='×';
+    btn.style.left=(mx-10)+'px';btn.style.top=((a.y+b.y)/2-22)+'px';
+    btn.style.display=stringMode?'block':'none';
+    btn.onclick=e=>{e.stopPropagation();strings.splice(i,1);renderStrings();updateRmBtn()};
+    board.appendChild(btn);
+  });
+}
+function getCenter(id){
+  const c=cards.find(x=>x.id===id);if(!c)return null;
+  const t=TYPES[c.type];
+  if(t.isImage){const w=(c.imgW||t.mw)+16,h=(c.imgH||t.mh)+30;return{x:c.x+w/2,y:c.y+h/2}}
+  return{x:c.x+t.mw/2,y:c.y+t.mh/2};
+}
+
+/* ===== BOARD CLICK ===== */
+board.addEventListener('click',e=>{
+  if(e.target===board||e.target.classList.contains('frame')){if(!stringMode)deselectAll();addMenu.classList.remove('show')}
+});
+
+/* ===== TOOLBAR ===== */
+document.getElementById('btn-add').onclick=()=>addMenu.classList.toggle('show');
+addMenu.querySelectorAll('.item').forEach(el=>{el.onclick=()=>addCard(el.dataset.type)});
+
+document.getElementById('btn-string').onclick=()=>{
+  stringMode=!stringMode;
+  document.getElementById('btn-string').classList.toggle('active',stringMode);
+  document.getElementById('btn-string').textContent=stringMode?'🔴 Нитки: ВКЛ':'Нитки';
+  colorPicker.style.display=stringMode?'flex':'none';
+  stringHint.classList.toggle('show',stringMode);
+  stringFrom=null;stringStatus.style.display='none';
+  board.style.cursor=stringMode?'crosshair':'default';
+  cards.forEach(c=>{c.el.style.cursor=stringMode?'crosshair':'grab'});
+  board.querySelectorAll('.str-del').forEach(x=>{x.style.display=stringMode?'block':'none'});
+};
+
+document.getElementById('btn-clear').onclick=()=>{
+  if(!confirm('Очистить всю доску?'))return;
+  cards.forEach(c=>c.el.remove());cards=[];strings=[];selected=null;stringFrom=null;
+  renderStrings();updateEmpty();updateRmBtn();
+};
+btnRmStrings.onclick=()=>{if(!confirm('Удалить все нитки?'))return;strings=[];renderStrings();updateRmBtn()};
+
+/* ===== EXPORT ===== */
+document.getElementById('btn-export').onclick=async()=>{
+  const btn=document.getElementById('btn-export');
+  btn.textContent='⏳ Экспорт...';btn.disabled=true;deselectAll();
+  board.querySelectorAll('.str-del').forEach(x=>{x.style.display='none'});
+  emptyMsg.style.display='none';
+  await new Promise(r=>setTimeout(r,150));
+  try{
+    const canvas=await html2canvas(board,{backgroundColor:null,scale:2,useCORS:true,logging:false});
+    canvas.toBlob(blob=>{
+      if(!blob){finish();return}
+      try{const item=new ClipboardItem({'image/png':blob});
+        navigator.clipboard.write([item]).then(()=>alert('✅ Скопировано в буфер обмена!')).catch(()=>fallbackDownload(blob));
+      }catch{fallbackDownload(blob)}
+      finish();
+    },'image/png');
+  }catch{alert('Ошибка экспорта');finish()}
+  function finish(){btn.textContent='📋 Копировать PNG';btn.disabled=false;updateEmpty();
+    board.querySelectorAll('.str-del').forEach(x=>{x.style.display=stringMode?'block':'none'})}
+};
+function fallbackDownload(blob){
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  a.href=url;a.download='detective-board.png';a.click();URL.revokeObjectURL(url);
+  alert('📥 Скачано как файл (буфер обмена недоступен)');
+}
+
+})();
+</script>
+</body>
+</html>
